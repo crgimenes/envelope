@@ -50,6 +50,19 @@ or `-rpid` later loses every key.
 Open `/#check` on each device to see whether its browser and passkey
 provider support PRF. Without PRF the browser is not supported.
 
+## Using it
+
+- **Send**: pick a person, paste the secret, touch the passkey. The link
+  is already in the clipboard; paste it in the chat.
+- **Ask**: describe what you need and send the link you get. The answer
+  comes back sealed to you. Left blank, it is a link anyone can use to
+  send you envelopes.
+- **Open**: click the link, touch the passkey, copy the secret.
+
+The first action creates the passkey; there is no sign-up. Language and
+theme follow the system and can be switched from the header.
+
 ## License
 
-MIT
+MIT. Icons from [Bootstrap Icons](https://icons.getbootstrap.com), MIT,
+© The Bootstrap Authors.

@@ -38,7 +38,7 @@ flags:
 const example = `
 endpoints:
   GET  /               the page
-  GET  /api/me         {"login","name"} from the proxy headers
+  GET  /api/me         {"login","name","today","keep"}, identity from the proxy
   GET  /api/keys       [{"login","name","keys":[b64url]}]
   POST /api/keys       {"key":b64url} registers a key for the caller
   GET  /api/day        {"day","key"} for today (UTC)
@@ -158,7 +158,7 @@ func buildPage(rpid string) ([]byte, string) {
 	}
 	csp := "default-src 'none'; script-src " + strings.Join(src["script"], " ") +
 		"; style-src " + strings.Join(src["style"], " ") +
-		"; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		"; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 	return []byte(page), csp
 }
 
@@ -206,7 +206,7 @@ func writeJSON(w http.ResponseWriter, v any) {
 
 func (s *server) handleMe(w http.ResponseWriter, r *http.Request) {
 	login, name := s.identity(r)
-	writeJSON(w, map[string]string{"login": login, "name": name})
+	writeJSON(w, map[string]any{"login": login, "name": name, "today": s.today(), "keep": s.keep})
 }
 
 func (s *server) handleKeys(w http.ResponseWriter, _ *http.Request) {
