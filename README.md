@@ -21,7 +21,9 @@ extension: it is rebuilt in memory on every unlock and never stored.
   the sender; the PSK is a key of the day.
 - **Expiry.** The server creates one random key per day and deletes it
   after `-keep` days. Without it nobody can open the envelope, not even
-  the recipient with the passkey.
+  the recipient with the passkey. Expiry protects against a passkey or
+  device compromised later; anyone who fetched the day key while it
+  existed could have kept it.
 - **Directory.** Public keys are registered under the login that the
   proxy in front of the server asserts (`Tailscale-User-Login`), so a
   sender's name is verified, not typed.
@@ -34,30 +36,58 @@ Base64url after `#`:
 
     version(1) day(2) sender(32) n(1) n×[enc(32) sealedKey(32)] body
 
-Each slot seals a 16-byte content key to one recipient key (a person can
-have several passkeys). The body is AES-128-GCM under that key, with
-everything before it as additional data.
+The body is AES-128-GCM under a fresh 16-byte content key, with the
+header as additional data. Each slot seals that key to one recipient key
+(a person can have several passkeys), with the header and SHA-256 of the
+body as additional data, so no recipient can swap the body for another.
+Secrets are limited to 2500 bytes so the link fits in one chat message.
 
 ## Running
 
     go build && ./envelope -rpid example.ts.net
     tailscale serve --bg --https=8443 http://127.0.0.1:8378
 
-The server trusts the identity header, so it must listen on loopback
-behind the proxy. The RP ID binds every passkey: changing the host name
+The server trusts the identity header, so it must listen on loopback or
+a Unix socket behind the proxy. Its data goes to `data/` beside the
+executable. The RP ID binds every passkey: changing the host name
 or `-rpid` later loses every key.
+
+### On a shared Linux server
+
+    GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build
+
+An installation is one directory, anywhere: the executable, its `data`
+directory and its socket sit side by side. Relative `-data` and `unix:`
+paths are taken next to the executable, not the working directory.
+
+Prefer a Unix socket to a loopback port: any local process can reach
+127.0.0.1 and send its own identity header. Keep the directory for root
+only (where `tailscaled` runs) and the server in a tmux session:
+
+    mkdir -m 700 /opt/envelope && cp envelope /opt/envelope/
+    tmux new -d -s envelope '/opt/envelope/envelope -addr unix:envelope.sock -rpid example.ts.net'
+    tailscale serve --bg unix:/opt/envelope/envelope.sock
 
 Open `/#check` on each device to see whether its browser and passkey
 provider support PRF. Without PRF the browser is not supported.
 
 ## Using it
 
-- **Send**: pick a person, paste the secret, touch the passkey. The link
-  is already in the clipboard; paste it in the chat.
-- **Ask**: describe what you need and send the link you get. The answer
-  comes back sealed to you. Left blank, it is a link anyone can use to
-  send you envelopes.
+- **Ask** (the first screen): describe what you need and send the link
+  you get. The answer comes back sealed to you.
+- **Answer or send**: the request link opens the send form already
+  addressed. Paste the secret, touch the passkey; the link is already
+  in the clipboard.
 - **Open**: click the link, touch the passkey, copy the secret.
+- **Contact**: the Ask screen also holds a ready link with your public
+  key, for people who want to send you envelopes without being asked.
+- **Your keys**: one entry per passkey you have used, with device and
+  date. Removing old ones keeps the directory small; a key still in use
+  comes back the next time its passkey is used.
+
+Request and contact links are base64url with a timestamp and a CRC32.
+That keeps names and notes out of plain-text search; it is not
+encryption, and a request carries nothing secret.
 
 The first action creates the passkey; there is no sign-up. Language and
 theme follow the system and can be switched from the header.

@@ -35,3 +35,7 @@ go.work.sum
 
 # Binary
 /envelope
+
+# Data and socket beside the binary
+/data/
+*.sock

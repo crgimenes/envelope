@@ -19,11 +19,13 @@
 	--ok: light-dark(#1e7a34, #6dd58c);
 	--warn: light-dark(#8a5a00, #f2c14e);
 	--bad: light-dark(#b3261e, #ff8a80);
+	--bg: light-dark(#e9e7e1, Canvas);
+	--field: light-dark(#f5f4f0, Field);
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 [hidden] { display: none !important; }
-body { margin: 0; line-height: 1.45; }
+body { margin: 0; line-height: 1.45; background: var(--bg); }
 header {
 	display: flex;
 	align-items: center;
@@ -64,7 +66,10 @@ nav a:hover { background: rgba(127, 127, 127, 0.15); }
 nav a[aria-current="page"] { background: rgba(127, 127, 127, 0.25); font-weight: 600; }
 h1 { font-size: 1.3rem; margin: 0.5rem 0; display: flex; align-items: center; gap: 0.5rem; }
 h1 svg { width: 1.5rem; height: 1.5rem; }
+h2 { font-size: 1.05rem; margin: 2.5rem 0 0; padding-top: 1.25rem; border-top: 1px solid var(--line); }
 label { display: block; margin-top: 1rem; font-weight: 600; }
+.row { display: flex; align-items: end; justify-content: space-between; margin-top: 1rem; }
+.row label { margin-top: 0; }
 input, textarea {
 	display: block;
 	width: 100%;
@@ -73,6 +78,10 @@ input, textarea {
 	padding: 0.5rem;
 	font: inherit;
 	font-size: 1rem;
+	color: inherit;
+	background: var(--field);
+	border: 1px solid var(--line);
+	border-radius: 0.35rem;
 }
 textarea { min-height: 5.5rem; resize: vertical; font-family: ui-monospace, monospace; }
 .hint { color: var(--muted); font-size: 0.85rem; margin: 0.35rem 0 0; }
@@ -84,10 +93,15 @@ button {
 	gap: 0.45em;
 }
 button.main { padding: 0.65rem 1.3rem; font-weight: 600; margin-top: 1.1rem; }
+button.destructive { color: var(--bad); }
+.keys { list-style: none; padding: 0; margin: 1rem 0 0; }
+.keys li { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0; border-bottom: 1px solid var(--line); }
+.keys li > div { margin-right: auto; min-width: 0; }
+.keys small { display: block; color: var(--muted); font-family: ui-monospace, monospace; }
 button.plain { padding: 0.35rem 0.55rem; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }
 svg.icon { width: 1em; height: 1em; flex-shrink: 0; }
-.ok svg, h1.ok svg { color: var(--ok); }
+.ok svg { color: var(--ok); }
 .box {
 	margin-top: 0.75rem;
 	padding: 0.65rem 0.8rem;
@@ -101,6 +115,7 @@ svg.icon { width: 1em; height: 1em; flex-shrink: 0; }
 #secret { font-size: 1.15rem; }
 .note { margin: 0.75rem 0 0; }
 #status { margin-top: 1rem; }
+#asked { white-space: pre-line; }
 #status:empty { display: none; }
 .status {
 	padding: 0.6rem 0.8rem;
@@ -111,8 +126,7 @@ svg.icon { width: 1em; height: 1em; flex-shrink: 0; }
 .status.warn { border-color: var(--warn); }
 .status.wait { border-color: var(--accent); }
 .status button { margin-top: 0.6rem; }
-.danger { color: var(--bad); }
-footer { margin-top: 2.5rem; font-size: 0.85rem; color: var(--muted); }
+footer { margin-top: 2.5rem; font-size: 0.85rem; color: var(--muted); display: flex; gap: 1.25rem; }
 footer a { color: inherit; }
 #log { font-size: 0.8rem; }
 </style>
@@ -126,13 +140,16 @@ footer a { color: inherit; }
 </header>
 <main>
 <nav id="tabs">
-	<a href="#" data-tab="send"><svg class="icon" data-icon="send"></svg><span data-t="tabSend"></span></a>
-	<a href="#ask" data-tab="ask"><svg class="icon" data-icon="chat-left-text"></svg><span data-t="tabAsk"></span></a>
+	<a href="#" data-tab="ask"><svg class="icon" data-icon="chat-left-text"></svg><span data-t="tabAsk"></span></a>
+	<a href="#send" data-tab="send"><svg class="icon" data-icon="send"></svg><span data-t="tabSend"></span></a>
 </nav>
 
 <section id="v-send" hidden>
 	<p id="asked" class="status" hidden></p>
-	<label for="to" data-t="to"></label>
+	<div class="row">
+		<label for="to" data-t="to"></label>
+		<button id="to-me" class="plain" type="button" data-t="toMe"></button>
+	</div>
 	<input id="to" list="people" autocomplete="off" autocapitalize="off" spellcheck="false" data-ph="toPh">
 	<datalist id="people"></datalist>
 	<label for="secret-in" data-t="secret"></label>
@@ -149,7 +166,7 @@ footer a { color: inherit; }
 	<div class="actions">
 		<button type="button" data-copy="sealed-link"><svg class="icon" data-icon="copy"></svg><span data-t="copy"></span></button>
 		<button type="button" data-share="sealed-link" hidden><svg class="icon" data-icon="box-arrow-up"></svg><span data-t="share"></span></button>
-		<button type="button" data-go="#"><svg class="icon" data-icon="envelope-paper"></svg><span data-t="newEnvelope"></span></button>
+		<button type="button" data-go="#send"><svg class="icon" data-icon="envelope-paper"></svg><span data-t="newEnvelope"></span></button>
 	</div>
 </section>
 
@@ -164,6 +181,16 @@ footer a { color: inherit; }
 		<div class="actions">
 			<button type="button" data-copy="ask-link"><svg class="icon" data-icon="copy"></svg><span data-t="copy"></span></button>
 			<button type="button" data-share="ask-link" hidden><svg class="icon" data-icon="box-arrow-up"></svg><span data-t="share"></span></button>
+		</div>
+	</div>
+	<h2 data-t="contactTitle"></h2>
+	<p class="hint" data-t="contactHint"></p>
+	<button id="contact-make" type="button" hidden><svg class="icon" data-icon="person-vcard"></svg><span data-t="contactButton"></span></button>
+	<div id="contact-ready" hidden>
+		<div id="contact-link" class="box link"></div>
+		<div class="actions">
+			<button type="button" data-copy="contact-link"><svg class="icon" data-icon="copy"></svg><span data-t="copy"></span></button>
+			<button type="button" data-share="contact-link" hidden><svg class="icon" data-icon="box-arrow-up"></svg><span data-t="share"></span></button>
 		</div>
 	</div>
 </section>
@@ -184,20 +211,27 @@ footer a { color: inherit; }
 	</div>
 </section>
 
+<section id="v-keys" hidden>
+	<h1><svg class="icon" data-icon="key"></svg><span data-t="keysTitle"></span></h1>
+	<p class="hint" data-t="keysHint"></p>
+	<ul id="keys-list" class="keys"></ul>
+	<p id="keys-empty" class="hint" data-t="noKeys" hidden></p>
+</section>
+
 <section id="v-check" hidden>
 	<h1 data-t="check"></h1>
 	<p data-t="checkHint"></p>
 	<div class="actions">
-		<button id="b-create" type="button">1. Create passkey</button>
-		<button id="b-unlock" type="button">2. Unlock</button>
-		<button id="b-seal" type="button">3. Seal to myself</button>
-		<button id="b-copy" type="button">4. Copy after passkey</button>
+		<button id="b-create" type="button">1. <span data-t="checkCreate"></span></button>
+		<button id="b-unlock" type="button">2. <span data-t="checkUnlock"></span></button>
+		<button id="b-seal" type="button">3. <span data-t="checkSeal"></span></button>
+		<button id="b-copy" type="button">4. <span data-t="checkCopy"></span></button>
 	</div>
 	<div id="log" class="box"></div>
 </section>
 
 <div id="status" role="status" aria-live="polite"></div>
-<footer><a href="#check" data-t="check"></a></footer>
+<footer><a id="keys-link" href="#keys" data-t="keysTitle" hidden></a><a href="#check" data-t="check"></a></footer>
 </main>
 <script>
 "use strict";
@@ -239,7 +273,12 @@ function equal(a, b) {
 }
 
 function b64u(bytes) {
-	return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+	// Spreading a large array into one call overflows the stack.
+	let bin = "";
+	for (let i = 0; i < bytes.length; i += 0x8000) {
+		bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+	}
+	return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 function unb64u(s) {
@@ -337,9 +376,12 @@ async function hpkeOpen(enc, me, pkS, psk, pskID, info, aad, ct) {
 
 // Envelope v1, base64url in the URL fragment:
 //   version(1) day(2) sender(32) n(1) n×[enc(32) sealedKey(32)] body
-// Each slot seals a 16-byte content key to one recipient key; the body is
-// AES-128-GCM under that key with a zero nonce (the key is used once) and
-// everything before it as additional data.
+// The body is AES-128-GCM under a fresh 16-byte content key, zero nonce
+// (the key is used once), the header as additional data. Each slot seals
+// that key to one recipient key with the header and SHA-256 of the body as
+// additional data: every recipient learns the content key, so without the
+// hash one of them could swap the body and the others would still see it
+// as coming from the sender.
 const VERSION = 1;
 const INFO = te.encode("envelope v1");
 const HEAD = 36;
@@ -347,52 +389,110 @@ const SLOT = 64;
 const MAX_RECIPIENTS = 16;
 const ZERO_NONCE = new Uint8Array(12);
 
+// A link longer than a chat message (4096 characters on Telegram) gets
+// split, and a split link opens nothing.
+const MAX_SECRET = 2500;
+const MAX_LINK = 8192;
+
 async function sealEnvelope(message, sender, recipients, day, dayKey) {
+	if (dayKey.length !== 32) {
+		throw new Error("day key must be 32 bytes");
+	}
+	if (te.encode(message.s).length > MAX_SECRET) {
+		throw new RangeError("secret over " + MAX_SECRET + " bytes");
+	}
 	if (recipients.length < 1 || recipients.length > MAX_RECIPIENTS) {
 		throw new Error("envelope needs 1 to " + MAX_RECIPIENTS + " recipient keys");
 	}
 	const dayID = i2osp(day, 2);
 	const header = concat(new Uint8Array([VERSION]), dayID, sender.pk, new Uint8Array([recipients.length]));
 	const cek = random(16);
+	const key = await subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]);
+	const body = new Uint8Array(await subtle.encrypt({ name: "AES-GCM", iv: ZERO_NONCE, additionalData: header }, key, te.encode(JSON.stringify(message))));
+	const aad = concat(header, new Uint8Array(await subtle.digest("SHA-256", body)));
 	const slots = [];
 	for (const pkR of recipients) {
-		slots.push(await hpkeSeal(pkR, sender, dayKey, dayID, INFO, header, cek));
+		slots.push(await hpkeSeal(pkR, sender, dayKey, dayID, INFO, aad, cek));
 	}
-	const head = concat(header, ...slots);
-	const key = await subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]);
-	const body = await subtle.encrypt({ name: "AES-GCM", iv: ZERO_NONCE, additionalData: head }, key, te.encode(JSON.stringify(message)));
-	return b64u(concat(head, new Uint8Array(body)));
+	return b64u(concat(header, ...slots, body));
 }
 
 function parseEnvelope(text) {
+	if (text.length > MAX_LINK) {
+		throw new Error("not an envelope");
+	}
 	const raw = unb64u(text);
 	if (raw.length < HEAD + SLOT + 16 || raw[0] !== VERSION) {
 		throw new Error("not an envelope");
 	}
 	const n = raw[HEAD - 1];
-	if (n < 1 || raw.length < HEAD + n * SLOT + 16) {
+	if (n < 1 || n > MAX_RECIPIENTS || raw.length < HEAD + n * SLOT + 16) {
 		throw new Error("not an envelope");
 	}
 	return { raw, day: (raw[1] << 8) | raw[2], sender: raw.slice(3, 35), n };
 }
 
 async function openEnvelope(env, me, dayKey) {
+	if (dayKey.length !== 32) {
+		throw new Error("day key must be 32 bytes");
+	}
 	const header = env.raw.slice(0, HEAD);
-	const head = env.raw.slice(0, HEAD + env.n * SLOT);
+	const body = env.raw.slice(HEAD + env.n * SLOT);
+	const aad = concat(header, new Uint8Array(await subtle.digest("SHA-256", body)));
 	const dayID = env.raw.slice(1, 3);
 	for (let i = 0; i < env.n; i++) {
 		const o = HEAD + i * SLOT;
 		let cek;
 		try {
-			cek = await hpkeOpen(env.raw.slice(o, o + 32), me, env.sender, dayKey, dayID, INFO, header, env.raw.slice(o + 32, o + SLOT));
+			cek = await hpkeOpen(env.raw.slice(o, o + 32), me, env.sender, dayKey, dayID, INFO, aad, env.raw.slice(o + 32, o + SLOT));
 		} catch {
 			continue;
 		}
 		const key = await subtle.importKey("raw", cek, "AES-GCM", false, ["decrypt"]);
-		const body = await subtle.decrypt({ name: "AES-GCM", iv: ZERO_NONCE, additionalData: head }, key, env.raw.slice(head.length));
-		return JSON.parse(td.decode(body));
+		const pt = await subtle.decrypt({ name: "AES-GCM", iv: ZERO_NONCE, additionalData: header }, key, body);
+		const msg = JSON.parse(td.decode(pt));
+		if (typeof msg?.s !== "string" || (msg.m !== undefined && typeof msg.m !== "string")) {
+			throw new Error("envelope content is not {s, m}");
+		}
+		return msg;
 	}
 	throw new Error("this envelope is not for you, or it expired");
+}
+
+// Request and contact links: version(1) time(4) JSON(t, m, k) crc32(4),
+// base64url. It keeps login and note out of plain-text search and catches
+// a link cut short in a chat; it is not encryption.
+function crc32(bytes) {
+	let c = ~0;
+	for (const b of bytes) {
+		c ^= b;
+		for (let k = 0; k < 8; k++) {
+			c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+		}
+	}
+	return ~c >>> 0;
+}
+
+function encodeRequest(req, ts) {
+	const body = concat(new Uint8Array([1]), i2osp(ts, 4), te.encode(JSON.stringify(req)));
+	return b64u(concat(body, i2osp(crc32(body), 4)));
+}
+
+function decodeRequest(text) {
+	if (text.length > MAX_LINK) {
+		throw new Error("not a request");
+	}
+	const raw = unb64u(text);
+	if (raw.length < 9 || raw[0] !== 1) {
+		throw new Error("not a request");
+	}
+	const body = raw.slice(0, -4);
+	if (!equal(i2osp(crc32(body), 4), raw.slice(-4))) {
+		throw new Error("request damaged");
+	}
+	const req = JSON.parse(td.decode(raw.slice(5, -4)));
+	const ts = ((raw[1] << 24) >>> 0) + (raw[2] << 16) + (raw[3] << 8) + raw[4];
+	return { t: String(req.t || ""), m: String(req.m || ""), k: String(req.k || ""), ts };
 }
 
 async function rejects(p) {
@@ -443,6 +543,29 @@ async function selfTest() {
 	const bent = env.raw.slice();
 	bent[1] ^= 1;
 	check("envelope tampered header", await rejects(openEnvelope({ ...env, raw: bent }, r, dayKey)));
+
+	// A recipient who knows the content key rewrites the body for the other.
+	const header = env.raw.slice(0, HEAD);
+	const body = env.raw.slice(HEAD + 2 * SLOT);
+	const aad = concat(header, new Uint8Array(await subtle.digest("SHA-256", body)));
+	const cek = await hpkeOpen(env.raw.slice(HEAD, HEAD + 32), e, s.pk, dayKey, env.raw.slice(1, 3), INFO, aad, env.raw.slice(HEAD + 32, HEAD + SLOT));
+	const k = await subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]);
+	const forged = new Uint8Array(await subtle.encrypt({ name: "AES-GCM", iv: ZERO_NONCE, additionalData: header }, k, te.encode(JSON.stringify({ s: "forged" }))));
+	const swapped = parseEnvelope(b64u(concat(env.raw.slice(0, HEAD + 2 * SLOT), forged)));
+	check("envelope body swapped by a co-recipient", await rejects(openEnvelope(swapped, r, dayKey)));
+	const many = new Uint8Array(HEAD + 255 * SLOT + 16);
+	many[0] = VERSION;
+	many[HEAD - 1] = 255;
+	check("envelope slot count capped", await rejects((async () => parseEnvelope(b64u(many)))()));
+	check("base64url of a large buffer", unb64u(b64u(new Uint8Array(300000))).length === 300000);
+
+	check("crc32 known answer", crc32(te.encode("123456789")) === 0xcbf43926);
+	const link = encodeRequest({ t: "ana@example.com", m: "URL do banco ✓" }, 1764547200);
+	const req = decodeRequest(link);
+	check("request round trip", req.t === "ana@example.com" && req.m === "URL do banco ✓" && req.k === "" && req.ts === 1764547200);
+	const cut = unb64u(link);
+	cut[7] ^= 1;
+	check("request damaged", await rejects((async () => decodeRequest(b64u(cut)))()));
 	return out;
 }
 // crypto:end
@@ -463,6 +586,9 @@ const ICONS = {
 	moon: "<path d=\"M6 .278a.77.77 0 0 1 .08.858 7.2 7.2 0 0 0-.878 3.46c0 4.021 3.278 7.277 7.318 7.277q.792-.001 1.533-.16a.79.79 0 0 1 .81.316.73.73 0 0 1-.031.893A8.35 8.35 0 0 1 8.344 16C3.734 16 0 12.286 0 7.71 0 4.266 2.114 1.312 5.124.06A.75.75 0 0 1 6 .278M4.858 1.311A7.27 7.27 0 0 0 1.025 7.71c0 4.02 3.279 7.276 7.319 7.276a7.32 7.32 0 0 0 5.205-2.162q-.506.063-1.029.063c-4.61 0-8.343-3.714-8.343-8.29 0-1.167.242-2.278.681-3.286\"/>",
 	"check-circle": "<path d=\"M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14m0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16\"/> <path d=\"m10.97 4.97-.02.022-3.473 4.425-2.093-2.094a.75.75 0 0 0-1.06 1.06L6.97 11.03a.75.75 0 0 0 1.079-.02l3.992-4.99a.75.75 0 0 0-1.071-1.05\"/>",
 	"eye-slash": "<path d=\"M13.359 11.238C15.06 9.72 16 8 16 8s-3-5.5-8-5.5a7 7 0 0 0-2.79.588l.77.771A6 6 0 0 1 8 3.5c2.12 0 3.879 1.168 5.168 2.457A13 13 0 0 1 14.828 8q-.086.13-.195.288c-.335.48-.83 1.12-1.465 1.755q-.247.248-.517.486z\"/> <path d=\"M11.297 9.176a3.5 3.5 0 0 0-4.474-4.474l.823.823a2.5 2.5 0 0 1 2.829 2.829zm-2.943 1.299.822.822a3.5 3.5 0 0 1-4.474-4.474l.823.823a2.5 2.5 0 0 0 2.829 2.829\"/> <path d=\"M3.35 5.47q-.27.24-.518.487A13 13 0 0 0 1.172 8l.195.288c.335.48.83 1.12 1.465 1.755C4.121 11.332 5.881 12.5 8 12.5c.716 0 1.39-.133 2.02-.36l.77.772A7 7 0 0 1 8 13.5C3 13.5 0 8 0 8s.939-1.721 2.641-3.238l.708.709zm10.296 8.884-12-12 .708-.708 12 12z\"/>",
+	"person-vcard": "<path d=\"M5 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4m4-2.5a.5.5 0 0 1 .5-.5h4a.5.5 0 0 1 0 1h-4a.5.5 0 0 1-.5-.5M9 8a.5.5 0 0 1 .5-.5h4a.5.5 0 0 1 0 1h-4A.5.5 0 0 1 9 8m1 2.5a.5.5 0 0 1 .5-.5h3a.5.5 0 0 1 0 1h-3a.5.5 0 0 1-.5-.5\"/> <path d=\"M2 2a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zM1 4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1H8.96q.04-.245.04-.5C9 10.567 7.21 9 5 9c-2.086 0-3.8 1.398-3.984 3.181A1 1 0 0 1 1 12z\"/>",
+	key: "<path d=\"M0 8a4 4 0 0 1 7.465-2H14a.5.5 0 0 1 .354.146l1.5 1.5a.5.5 0 0 1 0 .708l-1.5 1.5a.5.5 0 0 1-.708 0L13 9.207l-.646.647a.5.5 0 0 1-.708 0L11 9.207l-.646.647a.5.5 0 0 1-.708 0L9 9.207l-.646.647A.5.5 0 0 1 8 10h-.535A4 4 0 0 1 0 8m4-3a3 3 0 1 0 2.712 4.285A.5.5 0 0 1 7.163 9h.63l.853-.854a.5.5 0 0 1 .708 0l.646.647.646-.647a.5.5 0 0 1 .708 0l.646.647.646-.647a.5.5 0 0 1 .708 0l.646.647.793-.793-1-1h-6.63a.5.5 0 0 1-.451-.285A3 3 0 0 0 4 5\"/> <path d=\"M4 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0\"/>",
+	trash: "<path d=\"M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z\"/> <path d=\"M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z\"/>",
 	translate: "<path d=\"M4.545 6.714 4.11 8H3l1.862-5h1.284L8 8H6.833l-.435-1.286zm1.634-.736L5.5 3.956h-.049l-.679 2.022z\"/> <path d=\"M0 2a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v3h3a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-3H2a2 2 0 0 1-2-2zm2-1a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1zm7.138 9.995q.289.451.63.846c-.748.575-1.673 1.001-2.768 1.292.178.217.451.635.555.867 1.125-.359 2.08-.844 2.886-1.494.777.665 1.739 1.165 2.93 1.472.133-.254.414-.673.629-.89-1.125-.253-2.057-.694-2.82-1.284.681-.747 1.222-1.651 1.621-2.757H14V8h-3v1.047h.765c-.318.844-.74 1.546-1.272 2.13a6 6 0 0 1-.415-.492 2 2 0 0 1-.94.31\"/>",
 };
 
@@ -472,14 +598,24 @@ const STRINGS = {
 		tabAsk: "Ask",
 		to: "To",
 		toPh: "Name or login",
+		toMe: "To me",
 		secret: "Secret",
 		secretPh: "Password, API key, connection URL…",
 		secretHint: "Enter seals it, Shift+Enter adds a line. Only the recipient can open it, and only for a few days.",
 		seal: "Seal and copy link",
-		asksFor: "{0} asks for: {1}",
+		asksFor: "{0} asks for: {1} ({2})",
+		asksBare: "{0} asked you for a secret ({1})",
+		answerHint: "Paste the secret, seal it and send the link back to {0}.",
+		contactOf: "Contact from {0}. The key matches the directory.",
+		contactUnverified: "Contact from {0}, but this key is not in the directory. Check with them before sending anything.",
+		contactTitle: "Your contact",
+		contactHint: "A link that lets anyone send you envelopes without asking first. It carries your public key.",
+		contactButton: "Create my contact",
 		sealedFor: "Sealed for {0}",
-		copied: "The link is in your clipboard. Paste it in the chat; only {0} can open it.",
-		notCopied: "Copy the link below and paste it in the chat; only {0} can open it.",
+		copied: "Link copied. Send it to {0}; only {0} can open it.",
+		copiedBack: "Link copied. Send it back to {0}; only {0} can open it.",
+		notCopied: "Copy the link below and send it to {0}; only {0} can open it.",
+		notCopiedBack: "Copy the link below and send it back to {0}; only {0} can open it.",
 		expiresOn: "Stops opening on {0}.",
 		copy: "Copy",
 		copiedShort: "Copied",
@@ -487,7 +623,7 @@ const STRINGS = {
 		newEnvelope: "New envelope",
 		need: "What do you need?",
 		needPh: "e.g. the staging database URL (optional)",
-		askHint: "You get a link to send to whoever has it; the answer comes back sealed to you. Left blank, it is a link anyone can use to send you envelopes.",
+		askHint: "Create the link with your request and send it to the person who has the secret.",
 		askButton: "Create request link",
 		askCopied: "Link copied. Send it to whoever has the secret.",
 		askNotCopied: "Copy the link and send it to whoever has the secret.",
@@ -505,9 +641,12 @@ const STRINGS = {
 		damaged: "This link is incomplete or damaged. Ask for it again.",
 		unsupported: "This browser cannot use a passkey for encryption. Open the link in an up-to-date Safari or Chrome on a Mac, iPhone, iPad or Android phone; browsers inside other apps often lack it.",
 		noIdentity: "The server did not say who you are. Open Envelope through its VPN address.",
-		noPasskey: "No passkey was used. If this device has no Envelope passkey yet, create one.",
+		noPasskey: "No passkey was used. Try again; create one only if this device has no Envelope passkey yet. Creating replaces this account's previous passkey, and envelopes already sent to it stop opening.",
+		tooLong: "The secret is too long for a link: at most {0} characters.",
+		copyFailed: "Could not copy. Select the text and copy it by hand.",
 		createHere: "Create a passkey on this device",
 		cancelled: "The passkey prompt was closed. Try again.",
+		wrongPasskey: "That passkey belongs to another account. Pick the one for {0}; create one only if this device has none, since creating replaces the previous passkey of {0}.",
 		waiting: "Waiting for the passkey…",
 		emptySecret: "Type the secret first.",
 		noRecipient: "Who is it for? Type a name or login.",
@@ -518,20 +657,41 @@ const STRINGS = {
 		themeToLight: "Switch to the light theme",
 		check: "Compatibility check",
 		checkHint: "Press the buttons in order. Every line should start with ✓.",
+		keysTitle: "Your keys",
+		keysHint: "One key per passkey you have used here. Remove the ones you no longer use to keep the directory clean; a key still in use comes back the next time its passkey is used.",
+		noKeys: "No keys yet. Your first request or envelope creates one.",
+		unknownDevice: "Unknown device",
+		addedOn: "added on {0}",
+		inUseHere: "in use here",
+		remove: "Remove",
+		checkCreate: "Create passkey",
+		checkUnlock: "Unlock",
+		checkSeal: "Seal to myself",
+		checkCopy: "Copy after the passkey",
 	},
 	pt: {
 		tabSend: "Enviar",
 		tabAsk: "Pedir",
 		to: "Para",
 		toPh: "Nome ou login",
+		toMe: "Para mim",
 		secret: "Segredo",
 		secretPh: "Senha, API key, URL de conexão…",
-		secretHint: "Enter lacra, Shift+Enter quebra a linha. Só o destinatário abre, e só por alguns dias.",
-		seal: "Lacrar e copiar link",
-		asksFor: "{0} pede: {1}",
-		sealedFor: "Lacrado para {0}",
-		copied: "O link está na área de transferência. Cole na conversa; só {0} consegue abrir.",
-		notCopied: "Copie o link abaixo e cole na conversa; só {0} consegue abrir.",
+		secretHint: "Enter sela, Shift+Enter quebra a linha. Só o destinatário abre, e só por alguns dias.",
+		seal: "Selar e copiar link",
+		asksFor: "{0} pede: {1} ({2})",
+		asksBare: "{0} pediu um segredo ({1})",
+		answerHint: "Cole o segredo, sele e mande o link de volta para {0}.",
+		contactOf: "Contato de {0}. A chave confere com o diretório.",
+		contactUnverified: "Contato de {0}, mas esta chave não está no diretório. Confirme com a pessoa antes de enviar.",
+		contactTitle: "Seu contato",
+		contactHint: "Um link para qualquer pessoa te mandar envelopes sem você pedir. Leva a sua chave pública.",
+		contactButton: "Criar meu contato",
+		sealedFor: "Selado para {0}",
+		copied: "Link copiado. Mande para {0}; só {0} consegue abrir.",
+		copiedBack: "Link copiado. Mande de volta para {0}; só {0} consegue abrir.",
+		notCopied: "Copie o link abaixo e mande para {0}; só {0} consegue abrir.",
+		notCopiedBack: "Copie o link abaixo e mande de volta para {0}; só {0} consegue abrir.",
 		expiresOn: "Deixa de abrir em {0}.",
 		copy: "Copiar",
 		copiedShort: "Copiado",
@@ -539,7 +699,7 @@ const STRINGS = {
 		newEnvelope: "Novo envelope",
 		need: "Do que você precisa?",
 		needPh: "ex.: a URL do banco de homologação (opcional)",
-		askHint: "Você recebe um link para mandar a quem tem o segredo; a resposta volta lacrada para você. Em branco, vira um link que qualquer pessoa usa para te mandar envelopes.",
+		askHint: "Crie o link com o seu pedido e mande para a pessoa que tem o segredo.",
 		askButton: "Criar link de pedido",
 		askCopied: "Link copiado. Mande para quem tem o segredo.",
 		askNotCopied: "Copie o link e mande para quem tem o segredo.",
@@ -553,13 +713,16 @@ const STRINGS = {
 		hide: "Ocultar",
 		expired: "Este envelope expirou. Peça para {0} mandar de novo.",
 		theSender: "quem mandou",
-		notForYou: "Este envelope não foi lacrado para esta passkey. Abra no aparelho em que você usa o Envelope, ou peça de novo.",
+		notForYou: "Este envelope não foi selado para esta passkey. Abra no aparelho em que você usa o Envelope, ou peça de novo.",
 		damaged: "Este link está incompleto ou corrompido. Peça de novo.",
 		unsupported: "Este navegador não consegue usar passkey para criptografia. Abra o link no Safari ou no Chrome atualizados, no Mac, iPhone, iPad ou Android; navegadores dentro de outros aplicativos costumam não ter isso.",
 		noIdentity: "O servidor não informou quem você é. Abra o Envelope pelo endereço da VPN.",
-		noPasskey: "Nenhuma passkey foi usada. Se este aparelho ainda não tem passkey do Envelope, crie uma.",
+		noPasskey: "Nenhuma passkey foi usada. Tente de novo; crie uma só se este aparelho ainda não tiver a passkey do Envelope. Criar substitui a passkey anterior desta conta, e envelopes já enviados para ela deixam de abrir.",
+		tooLong: "O segredo é grande demais para um link: no máximo {0} caracteres.",
+		copyFailed: "Não deu para copiar. Selecione o texto e copie à mão.",
 		createHere: "Criar passkey neste aparelho",
 		cancelled: "A janela da passkey foi fechada. Tente de novo.",
+		wrongPasskey: "Essa passkey é de outra conta. Escolha a de {0}; crie uma só se este aparelho não tiver, porque criar substitui a passkey anterior de {0}.",
 		waiting: "Aguardando a passkey…",
 		emptySecret: "Digite o segredo primeiro.",
 		noRecipient: "Para quem é? Digite um nome ou login.",
@@ -570,6 +733,17 @@ const STRINGS = {
 		themeToLight: "Mudar para o tema claro",
 		check: "Verificar compatibilidade",
 		checkHint: "Toque os botões em ordem. Toda linha deve começar com ✓.",
+		keysTitle: "Suas chaves",
+		keysHint: "Uma chave para cada passkey que você já usou aqui. Remova as que não usa mais para manter o diretório limpo; uma chave em uso volta sozinha na próxima vez que a passkey for usada.",
+		noKeys: "Nenhuma chave ainda. O primeiro pedido ou envelope cria uma.",
+		unknownDevice: "Aparelho desconhecido",
+		addedOn: "adicionada em {0}",
+		inUseHere: "em uso aqui",
+		remove: "Remover",
+		checkCreate: "Criar passkey",
+		checkUnlock: "Desbloquear",
+		checkSeal: "Selar para mim",
+		checkCopy: "Copiar após a passkey",
 	},
 };
 
@@ -577,16 +751,29 @@ const $ = (id) => document.getElementById(id);
 
 // Language and theme follow the system; a choice is stored only while it
 // differs from the system, so changing the system later still wins.
+// Storage can be disabled; the page then just follows the system.
 function pref(key) {
-	return localStorage.getItem("envelope." + key) || "";
+	try {
+		return localStorage.getItem("envelope." + key) || "";
+	} catch {
+		return "";
+	}
 }
 
 function setPref(key, value, system) {
-	if (value === system) {
-		localStorage.removeItem("envelope." + key);
-		return;
+	remember(key, value === system ? "" : value);
+}
+
+function remember(key, value) {
+	try {
+		if (!value) {
+			localStorage.removeItem("envelope." + key);
+			return;
+		}
+		localStorage.setItem("envelope." + key, value);
+	} catch {
+		// Not remembered; the choice still applies to this page.
 	}
-	localStorage.setItem("envelope." + key, value);
 }
 
 let lang = "en";
@@ -679,13 +866,18 @@ let people = [];
 let me = null;
 
 async function loadPeople() {
-	people = await api("/api/keys");
+	people = (await api("/api/keys")).map((p) => ({ ...p, keyInfo: p.keys, keys: p.keys.map((k) => k.key) }));
 	$("people").replaceChildren(...people.map((p) => {
 		const o = document.createElement("option");
 		o.value = p.login;
 		o.label = p.name;
 		return o;
 	}));
+}
+
+// Display names can repeat; where identity matters the login goes along.
+function fullName(p) {
+	return p.name && p.name !== p.login ? p.name + " (" + p.login + ")" : p.login;
 }
 
 function nameOf(p) {
@@ -725,14 +917,40 @@ function unsupported() {
 	return e;
 }
 
+// One user handle per login: creating again replaces the old passkey in
+// the provider instead of piling up look-alike entries in the picker, and
+// an unlock can tell a passkey of another login on the same device.
+async function userHandle(login) {
+	return new Uint8Array(await subtle.digest("SHA-256", te.encode("envelope:" + login))).slice(0, 16);
+}
+
+// The device goes into the passkey's name so the picker and the password
+// manager say where it was made: "crg (iPhone)". iPadOS reports itself as
+// a Mac; touch points give it away.
+function deviceName() {
+	const ua = navigator.userAgent;
+	if (/iPhone/.test(ua)) {
+		return "iPhone";
+	}
+	if (/iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) {
+		return "iPad";
+	}
+	for (const d of ["Android", "Mac", "Windows", "Linux"]) {
+		if (ua.includes(d === "Mac" ? "Macintosh" : d)) {
+			return d;
+		}
+	}
+	return "";
+}
+
 async function createPasskey(login, name) {
-	// One user handle per login: creating again replaces the old passkey in
-	// the provider instead of piling up look-alike entries in the picker.
-	const handle = new Uint8Array(await subtle.digest("SHA-256", te.encode("envelope:" + login))).slice(0, 16);
+	const handle = await userHandle(login);
+	const device = deviceName();
+	const suffix = device ? " (" + device + ")" : "";
 	const cred = await navigator.credentials.create({
 		publicKey: {
 			rp: { id: rpID(), name: "Envelope" },
-			user: { id: handle, name: login, displayName: name || login },
+			user: { id: handle, name: login + suffix, displayName: (name || login) + suffix },
 			challenge: random(32),
 			pubKeyCredParams: [-7, -8, -257].map((alg) => ({ type: "public-key", alg })),
 			authenticatorSelection: { residentKey: "required", requireResidentKey: true, userVerification: "required" },
@@ -742,7 +960,7 @@ async function createPasskey(login, name) {
 	return cred.getClientExtensionResults().prf || {};
 }
 
-async function unlock() {
+async function unlock(login) {
 	const cred = await navigator.credentials.get({
 		publicKey: {
 			rpId: rpID(),
@@ -751,6 +969,11 @@ async function unlock() {
 			extensions: { prf: { eval: { first: PRF_SALT } } },
 		},
 	});
+	if (login && !equal(new Uint8Array(cred.response.userHandle || []), await userHandle(login))) {
+		const e = new Error(t("wrongPasskey", login));
+		e.name = "WrongPasskey";
+		throw e;
+	}
 	const first = cred.getClientExtensionResults().prf?.results?.first;
 	if (!first) {
 		throw unsupported();
@@ -770,7 +993,7 @@ async function createAndUnlock() {
 	if (!prf.enabled) {
 		throw unsupported();
 	}
-	return unlock();
+	return unlock(who.login);
 }
 
 function myKeys() {
@@ -782,12 +1005,13 @@ async function register(kp) {
 	if (myKeys().includes(k)) {
 		return;
 	}
-	await api("/api/keys", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: k }) });
+	await api("/api/keys", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key: k, device: deviceName() }) });
 	await loadPeople();
 }
 
 async function ensureKey() {
 	if (me) {
+		keep(me);
 		return me;
 	}
 	if (!who.login) {
@@ -798,19 +1022,45 @@ async function ensureKey() {
 	}
 	await loadPeople();
 	let kp;
-	if (myKeys().length) {
+	// A browser that unlocked before, or a login with keys elsewhere, has a
+	// passkey to find: creating would replace it.
+	if (myKeys().length || pref("passkey") === who.login) {
 		try {
-			kp = await unlock();
+			kp = await unlock(who.login);
 		} catch (e) {
-			e.offerCreate = e.name === "NotAllowedError";
+			e.offerCreate = e.name === "NotAllowedError" || e.name === "WrongPasskey";
 			throw e;
 		}
 	} else {
 		kp = await createAndUnlock();
 	}
 	await register(kp);
-	me = kp;
+	keep(kp);
+	remember("passkey", who.login);
 	return kp;
+}
+
+// The unlocked key lives only while the page is in use: leaving the tab or
+// a few idle minutes mean the next action asks for the passkey again.
+const KEY_IDLE_MS = 5 * 60 * 1000;
+let forgetTimer = 0;
+
+function keep(kp) {
+	me = kp;
+	clearTimeout(forgetTimer);
+	forgetTimer = setTimeout(() => {
+		forget();
+		if (state.opened) {
+			state.opened = null;
+			$("secret").textContent = "";
+			render();
+		}
+	}, KEY_IDLE_MS);
+}
+
+function forget() {
+	me = null;
+	clearTimeout(forgetTimer);
 }
 
 let busy = false;
@@ -834,11 +1084,12 @@ async function run(fn, retry) {
 
 function fail(e, retry) {
 	if (e.offerCreate) {
-		status("warn", t("noPasskey"), {
+		status("warn", e.name === "WrongPasskey" ? e.message : t("noPasskey"), {
 			label: t("createHere"),
 			run: () => run(async () => {
-				me = await createAndUnlock();
-				await register(me);
+				const kp = await createAndUnlock();
+				await register(kp);
+				keep(kp);
 			}).then(() => me && retry()),
 		});
 		return;
@@ -861,7 +1112,7 @@ function copyLater(textPromise) {
 }
 
 let current = "send";
-const state = { about: "", asker: null, sealed: null, ask: null, env: null, envError: "", opened: null };
+const state = { request: null, replyTo: "", about: "", sealed: null, ask: null, env: null, envError: "", opened: null };
 
 function show(view) {
 	current = view;
@@ -881,31 +1132,94 @@ function show(view) {
 
 function render() {
 	switch (current) {
-	case "send": {
-		const asked = $("asked");
-		asked.hidden = !state.about;
-		asked.textContent = state.about ? t("asksFor", state.asker ? nameOf(state.asker) : $("to").value, state.about) : "";
+	case "send":
+		renderRequest();
 		break;
-	}
 	case "sealed": {
 		const name = nameOf(state.sealed.person);
 		$("sealed-title").textContent = t("sealedFor", name);
-		$("sealed-copied").textContent = t(state.sealed.copied ? "copied" : "notCopied", name);
+		const key = (state.sealed.copied ? "copied" : "notCopied") + (state.sealed.answer ? "Back" : "");
+		$("sealed-copied").textContent = t(key, name);
 		$("sealed-link").textContent = state.sealed.link;
 		$("sealed-expires").textContent = t("expiresOn", when(state.sealed.day + who.keep));
 		break;
 	}
-	case "ask":
+	case "ask": {
 		$("ask-result").hidden = !state.ask;
 		if (state.ask) {
 			$("ask-link").textContent = state.ask.link;
 			$("ask-copied").textContent = t(state.ask.copied ? "askCopied" : "askNotCopied");
 		}
+		const key = me ? b64u(me.pk) : myKeys().at(-1);
+		$("contact-make").hidden = Boolean(key);
+		$("contact-ready").hidden = !key;
+		$("contact-link").textContent = key ? location.origin + "/" + requestHash({ t: who.login, k: key }) : "";
 		break;
+	}
 	case "open":
 		renderOpen();
 		break;
+	case "keys":
+		renderKeys();
+		break;
 	}
+}
+
+function renderKeys() {
+	const mine = people.find((p) => p.login === who.login)?.keyInfo || [];
+	const here = me ? b64u(me.pk) : "";
+	$("keys-empty").hidden = mine.length > 0;
+	$("keys-list").replaceChildren(...mine.toReversed().map((k) => {
+		const li = document.createElement("li");
+		const info = document.createElement("div");
+		const added = new Date(k.added + "T12:00:00Z").toLocaleDateString(lang === "pt" ? "pt-BR" : "en", { dateStyle: "medium" });
+		info.append([k.device || t("unknownDevice"), t("addedOn", added), k.key === here ? t("inUseHere") : ""].filter(Boolean).join(" · "));
+		const fp = document.createElement("small");
+		fp.textContent = k.key.slice(0, 12);
+		info.append(fp);
+		const b = document.createElement("button");
+		b.type = "button";
+		b.className = "destructive";
+		const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+		icon.classList.add("icon");
+		setIcon(icon, "trash");
+		const label = document.createElement("span");
+		label.textContent = t("remove");
+		b.append(icon, label);
+		b.addEventListener("click", () => removeKey(k.key));
+		li.append(info, b);
+		return li;
+	}));
+}
+
+function removeKey(key) {
+	run(async () => {
+		await api("/api/keys/" + key, { method: "DELETE" });
+		await loadPeople();
+		status();
+		render();
+	}, () => removeKey(key));
+}
+
+// The banner over the send form says what the link asked for, or whose
+// contact it is and whether its key is the one the directory holds.
+function renderRequest() {
+	const req = state.request;
+	const box = $("asked");
+	box.hidden = !req;
+	if (!req) {
+		return;
+	}
+	const p = people.find((x) => x.login === req.t);
+	const name = p ? fullName(p) : req.t;
+	const at = new Date(req.ts * 1000).toLocaleString(lang === "pt" ? "pt-BR" : "en", { dateStyle: "medium", timeStyle: "short" });
+	const trusted = !req.k || p?.keys.includes(req.k);
+	box.className = trusted ? "status" : "status warn";
+	if (req.k) {
+		box.textContent = t(trusted ? "contactOf" : "contactUnverified", name);
+		return;
+	}
+	box.textContent = (req.m ? t("asksFor", name, req.m, at) : t("asksBare", name, at)) + "\n" + t("answerHint", p ? nameOf(p) : req.t);
 }
 
 function renderOpen() {
@@ -920,7 +1234,7 @@ function renderOpen() {
 		return;
 	}
 	const sender = personByKey(env.sender);
-	$("open-from").textContent = sender ? t("from", nameOf(sender)) : t("fromUnknown");
+	$("open-from").textContent = sender ? t("from", fullName(sender)) : t("fromUnknown");
 	$("open-unknown").hidden = Boolean(sender);
 	$("open-dates").textContent = t("dates", when(env.day + who.keep));
 	if (who.today >= env.day + who.keep) {
@@ -935,16 +1249,25 @@ function renderOpen() {
 	}
 }
 
+function requestHash(req) {
+	return "#r=" + encodeRequest(req, Math.floor(Date.now() / 1000));
+}
+
 function route() {
 	status();
 	const h = location.hash.slice(1);
 	const params = new URLSearchParams(h);
+	if (h === "keys") {
+		show("keys");
+		loadPeople().then(render, (e) => status("error", t("serverDown", e.message)));
+		return;
+	}
 	if (h === "check") {
 		show("check");
 		checkPage();
 		return;
 	}
-	if (h === "ask") {
+	if (h === "" || h === "ask") {
 		show("ask");
 		$("need").focus();
 		return;
@@ -960,16 +1283,28 @@ function route() {
 		show("open");
 		return;
 	}
-	const to = params.get("to") || "";
-	state.about = params.get("m") || "";
-	state.asker = findPerson(to);
+	let damaged = false;
+	state.request = null;
+	if (params.has("r")) {
+		try {
+			state.request = decodeRequest(params.get("r"));
+		} catch {
+			damaged = true;
+		}
+	}
+	const to = state.request?.t || state.replyTo;
+	state.replyTo = "";
+	state.about = state.request?.m || "";
 	$("to").value = to;
 	show("send");
 	(to ? $("secret-in") : $("to")).focus();
+	if (damaged) {
+		status("error", t("damaged"));
+	}
 }
 
 function go(hash) {
-	if (location.hash === hash || (hash === "#" && !location.hash)) {
+	if (location.hash === hash || (hash === "#" && location.hash.length < 2)) {
 		route();
 		return;
 	}
@@ -987,6 +1322,9 @@ function onSeal() {
 		if (!secret.trim()) {
 			throw new Error(t("emptySecret"));
 		}
+		if (te.encode(secret).length > MAX_SECRET) {
+			throw new Error(t("tooLong", MAX_SECRET));
+		}
 		if (!toText.trim()) {
 			throw new Error(t("noRecipient"));
 		}
@@ -994,6 +1332,10 @@ function onSeal() {
 		const person = findPerson(toText);
 		if (!person) {
 			throw new Error(t("unknownPerson", toText.trim()));
+		}
+		const req = state.request;
+		if (req?.k && req.t === person.login && !person.keys.includes(req.k)) {
+			throw new Error(t("contactUnverified", nameOf(person)));
 		}
 		const kp = await ensureKey();
 		const today = await api("/api/day");
@@ -1004,7 +1346,8 @@ function onSeal() {
 	const copied = copyLater(sealing.then((r) => r.link));
 	run(async () => {
 		const r = await sealing;
-		state.sealed = { ...r, copied: await copied };
+		const req = state.request;
+		state.sealed = { ...r, copied: await copied, answer: Boolean(req && !req.k && req.t === r.person.login) };
 		$("secret-in").value = "";
 		status();
 		show("sealed");
@@ -1023,7 +1366,7 @@ function onAsk() {
 		if (!myKeys().length) {
 			await ensureKey();
 		}
-		return location.origin + "/#to=" + encodeURIComponent(who.login) + (note ? "&m=" + encodeURIComponent(note) : "");
+		return location.origin + "/" + requestHash(note ? { t: who.login, m: note } : { t: who.login });
 	})();
 	const copied = copyLater(making);
 	run(async () => {
@@ -1031,6 +1374,14 @@ function onAsk() {
 		status();
 		render();
 	}, onAsk);
+}
+
+function onContact() {
+	run(async () => {
+		await ensureKey();
+		status();
+		render();
+	}, onContact);
 }
 
 function onOpen() {
@@ -1046,11 +1397,17 @@ function onOpen() {
 			}
 			throw e;
 		}
+		let opened;
 		try {
-			state.opened = await openEnvelope(env, kp, dayKey);
+			opened = await openEnvelope(env, kp, dayKey);
 		} catch (e) {
 			throw new Error(t("notForYou"), { cause: e });
 		}
+		if (state.env !== env) {
+			// Another link was opened meanwhile; this result belongs to none.
+			return;
+		}
+		state.opened = opened;
 		// The envelope leaves the address bar and the history entry.
 		history.replaceState(null, "", location.pathname);
 		status();
@@ -1070,10 +1427,20 @@ function wire() {
 		applyTheme();
 	});
 	darkQuery.addEventListener("change", applyTheme);
+	document.addEventListener("visibilitychange", () => {
+		if (document.hidden) {
+			forget();
+		}
+	});
 	addEventListener("hashchange", route);
 
 	$("seal").addEventListener("click", onSeal);
+	$("to-me").addEventListener("click", () => {
+		$("to").value = who.login;
+		$("secret-in").focus();
+	});
 	$("ask").addEventListener("click", onAsk);
+	$("contact-make").addEventListener("click", onContact);
 	$("open").addEventListener("click", onOpen);
 	$("hide").addEventListener("click", () => {
 		state.opened = null;
@@ -1081,15 +1448,20 @@ function wire() {
 		render();
 	});
 	$("reply").addEventListener("click", () => {
-		const sender = personByKey(state.env.sender);
-		go("#to=" + encodeURIComponent(sender.login));
+		state.replyTo = personByKey(state.env.sender).login;
+		go("#send");
 	});
 	for (const b of document.querySelectorAll("[data-go]")) {
 		b.addEventListener("click", () => go(b.dataset.go));
 	}
 	for (const b of document.querySelectorAll("[data-copy]")) {
 		b.addEventListener("click", async () => {
-			await navigator.clipboard.writeText($(b.dataset.copy).textContent);
+			try {
+				await navigator.clipboard.writeText($(b.dataset.copy).textContent);
+			} catch {
+				status("warn", t("copyFailed"));
+				return;
+			}
 			const label = b.querySelector("span");
 			label.textContent = t("copiedShort");
 			setTimeout(() => {
@@ -1129,8 +1501,6 @@ function checkPage() {
 		$("log").textContent += line + "\n";
 	};
 	const step = (id, fn) => $(id).addEventListener("click", () => fn().catch((e) => log("✗ " + e.name + ": " + e.message)));
-	let kp = null;
-
 	log("agent: " + navigator.userAgent);
 	log("origin: " + location.origin + "  rpId: " + rpID());
 	log((window.isSecureContext ? "✓" : "✗") + " secure context");
@@ -1145,13 +1515,12 @@ function checkPage() {
 		log((prf.enabled ? "✓" : "✗") + " create: prf.enabled=" + prf.enabled + " results=" + Boolean(prf.results?.first));
 	});
 	step("b-unlock", async () => {
-		kp = await unlock();
-		log("✓ unlock: public key " + b64u(kp.pk).slice(0, 8) + " (same on every unlock and every synced device)");
+		keep(await unlock());
+		log("✓ unlock: public key " + b64u(me.pk).slice(0, 8) + " (same on every unlock and every synced device)");
 	});
 	step("b-seal", async () => {
-		if (!kp) {
-			kp = await unlock();
-		}
+		const kp = me || await unlock();
+		keep(kp);
 		const dayKey = random(32);
 		const text = await sealEnvelope({ s: "correct horse battery staple" }, kp, [kp.pk], 20423, dayKey);
 		const got = await openEnvelope(parseEnvelope(text), kp, dayKey);
@@ -1180,6 +1549,8 @@ async function start() {
 		status("error", t("serverDown", e.message));
 		return;
 	}
+	$("to-me").hidden = !who.login;
+	$("keys-link").hidden = !who.login;
 	route();
 	if (!who.login && location.hash !== "#check") {
 		status("error", t("noIdentity"));
