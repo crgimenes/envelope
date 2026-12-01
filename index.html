@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="rpid" content="{{RPID}}">
+<title>Envelope</title>
+<style>
+:root { color-scheme: light dark; font-family: system-ui, sans-serif; }
+body { max-width: 40rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+button { font: inherit; padding: .6rem 1rem; margin: .25rem .25rem .25rem 0; }
+pre { white-space: pre-wrap; word-break: break-all; padding: 1rem; border: 1px solid; }
+</style>
+</head>
+<body>
+<h1>Envelope</h1>
+<section id="check" hidden>
+<p>Compatibility check. Run the buttons in order and send the log back.</p>
+<button id="b-create">1. Create passkey</button>
+<button id="b-unlock">2. Unlock</button>
+<button id="b-seal">3. Seal to myself</button>
+<button id="b-copy">4. Copy after passkey</button>
+<pre id="log"></pre>
+</section>
+<section id="soon" hidden>
+<p>Under construction. <a href="#check">Compatibility check</a></p>
+</section>
+<script>
+"use strict";
+// crypto:begin
+const te = new TextEncoder();
+const td = new TextDecoder();
+const subtle = crypto.subtle;
+const EMPTY = new Uint8Array(0);
+
+function concat(...parts) {
+	let n = 0;
+	for (const p of parts) {
+		n += p.length;
+	}
+	const out = new Uint8Array(n);
+	let o = 0;
+	for (const p of parts) {
+		out.set(p, o);
+		o += p.length;
+	}
+	return out;
+}
+
+function i2osp(v, n) {
+	const out = new Uint8Array(n);
+	for (let i = n - 1; i >= 0; i--) {
+		out[i] = v & 0xff;
+		v >>>= 8;
+	}
+	return out;
+}
+
+function hex(s) {
+	return Uint8Array.from(s.match(/../g), (h) => parseInt(h, 16));
+}
+
+function equal(a, b) {
+	return a.length === b.length && a.every((v, i) => v === b[i]);
+}
+
+function b64u(bytes) {
+	return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function unb64u(s) {
+	return Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+}
+
+function random(n) {
+	return crypto.getRandomValues(new Uint8Array(n));
+}
+
+// HPKE, RFC 9180: DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-128-GCM,
+// single-shot, mode_auth_psk. Auth proves the sender; the PSK is the day
+// key the server forgets, which is what makes an envelope expire.
+const HPKE_V1 = te.encode("HPKE-v1");
+const SUITE_KEM = concat(te.encode("KEM"), i2osp(0x20, 2));
+const SUITE_HPKE = concat(te.encode("HPKE"), i2osp(0x20, 2), i2osp(1, 2), i2osp(1, 2));
+const MODE_AUTH_PSK = 3;
+const PKCS8_X25519 = hex("302e020100300506032b656e04220420");
+const BASEPOINT = concat(new Uint8Array([9]), new Uint8Array(31));
+
+async function hmac(key, data) {
+	// HMAC pads the key with zeros, so an empty salt equals 32 zero bytes;
+	// WebCrypto refuses an empty HMAC key.
+	const k = await subtle.importKey("raw", key.length ? key : new Uint8Array(32), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+	return new Uint8Array(await subtle.sign("HMAC", k, data));
+}
+
+async function expand(prk, info, len) {
+	let t = EMPTY;
+	let out = EMPTY;
+	for (let i = 1; out.length < len; i++) {
+		t = await hmac(prk, concat(t, info, new Uint8Array([i])));
+		out = concat(out, t);
+	}
+	return out.slice(0, len);
+}
+
+function labeledExtract(suite, salt, label, ikm) {
+	return hmac(salt, concat(HPKE_V1, suite, te.encode(label), ikm));
+}
+
+function labeledExpand(suite, prk, label, info, len) {
+	return expand(prk, concat(i2osp(len, 2), HPKE_V1, suite, te.encode(label), info), len);
+}
+
+function importPrivate(sk) {
+	return subtle.importKey("pkcs8", concat(PKCS8_X25519, sk), { name: "X25519" }, false, ["deriveBits"]);
+}
+
+async function dh(priv, pk) {
+	const pub = await subtle.importKey("raw", pk, { name: "X25519" }, true, []);
+	return new Uint8Array(await subtle.deriveBits({ name: "X25519", public: pub }, priv, 256));
+}
+
+async function deriveKeyPair(ikm) {
+	const prk = await labeledExtract(SUITE_KEM, EMPTY, "dkp_prk", ikm);
+	const sk = await labeledExpand(SUITE_KEM, prk, "sk", EMPTY, 32);
+	const priv = await importPrivate(sk);
+	sk.fill(0);
+	return { priv, pk: await dh(priv, BASEPOINT) };
+}
+
+async function sharedSecret(dhs, kemContext) {
+	const prk = await labeledExtract(SUITE_KEM, EMPTY, "eae_prk", dhs);
+	return labeledExpand(SUITE_KEM, prk, "shared_secret", kemContext, 32);
+}
+
+async function keySchedule(shared, info, psk, pskID) {
+	const ctx = concat(
+		new Uint8Array([MODE_AUTH_PSK]),
+		await labeledExtract(SUITE_HPKE, EMPTY, "psk_id_hash", pskID),
+		await labeledExtract(SUITE_HPKE, EMPTY, "info_hash", info),
+	);
+	const secret = await labeledExtract(SUITE_HPKE, shared, "secret", psk);
+	const key = await labeledExpand(SUITE_HPKE, secret, "key", ctx, 16);
+	const nonce = await labeledExpand(SUITE_HPKE, secret, "base_nonce", ctx, 12);
+	return { key: await subtle.importKey("raw", key, "AES-GCM", false, ["encrypt", "decrypt"]), nonce };
+}
+
+async function hpkeSeal(pkR, sender, psk, pskID, info, aad, pt, eph) {
+	const e = eph || await deriveKeyPair(random(32));
+	const dhs = concat(await dh(e.priv, pkR), await dh(sender.priv, pkR));
+	const shared = await sharedSecret(dhs, concat(e.pk, pkR, sender.pk));
+	const ks = await keySchedule(shared, info, psk, pskID);
+	const ct = await subtle.encrypt({ name: "AES-GCM", iv: ks.nonce, additionalData: aad }, ks.key, pt);
+	return concat(e.pk, new Uint8Array(ct));
+}
+
+async function hpkeOpen(enc, me, pkS, psk, pskID, info, aad, ct) {
+	const dhs = concat(await dh(me.priv, enc), await dh(me.priv, pkS));
+	const shared = await sharedSecret(dhs, concat(enc, me.pk, pkS));
+	const ks = await keySchedule(shared, info, psk, pskID);
+	return new Uint8Array(await subtle.decrypt({ name: "AES-GCM", iv: ks.nonce, additionalData: aad }, ks.key, ct));
+}
+
+// Envelope v1, base64url in the URL fragment:
+//   version(1) day(2) sender(32) n(1) n×[enc(32) sealedKey(32)] body
+// Each slot seals a 16-byte content key to one recipient key; the body is
+// AES-128-GCM under that key with a zero nonce (the key is used once) and
+// everything before it as additional data.
+const VERSION = 1;
+const INFO = te.encode("envelope v1");
+const HEAD = 36;
+const SLOT = 64;
+const MAX_RECIPIENTS = 16;
+const ZERO_NONCE = new Uint8Array(12);
+
+async function seal(message, sender, recipients, day, dayKey) {
+	if (recipients.length < 1 || recipients.length > MAX_RECIPIENTS) {
+		throw new Error("envelope needs 1 to " + MAX_RECIPIENTS + " recipient keys");
+	}
+	const dayID = i2osp(day, 2);
+	const header = concat(new Uint8Array([VERSION]), dayID, sender.pk, new Uint8Array([recipients.length]));
+	const cek = random(16);
+	const slots = [];
+	for (const pkR of recipients) {
+		slots.push(await hpkeSeal(pkR, sender, dayKey, dayID, INFO, header, cek));
+	}
+	const head = concat(header, ...slots);
+	const key = await subtle.importKey("raw", cek, "AES-GCM", false, ["encrypt"]);
+	const body = await subtle.encrypt({ name: "AES-GCM", iv: ZERO_NONCE, additionalData: head }, key, te.encode(JSON.stringify(message)));
+	return b64u(concat(head, new Uint8Array(body)));
+}
+
+function parse(text) {
+	const raw = unb64u(text);
+	if (raw.length < HEAD + SLOT + 16 || raw[0] !== VERSION) {
+		throw new Error("not an envelope");
+	}
+	const n = raw[HEAD - 1];
+	if (n < 1 || raw.length < HEAD + n * SLOT + 16) {
+		throw new Error("not an envelope");
+	}
+	return { raw, day: (raw[1] << 8) | raw[2], sender: raw.slice(3, 35), n };
+}
+
+async function open(env, me, dayKey) {
+	const header = env.raw.slice(0, HEAD);
+	const head = env.raw.slice(0, HEAD + env.n * SLOT);
+	const dayID = env.raw.slice(1, 3);
+	for (let i = 0; i < env.n; i++) {
+		const o = HEAD + i * SLOT;
+		let cek;
+		try {
+			cek = await hpkeOpen(env.raw.slice(o, o + 32), me, env.sender, dayKey, dayID, INFO, header, env.raw.slice(o + 32, o + SLOT));
+		} catch {
+			continue;
+		}
+		const key = await subtle.importKey("raw", cek, "AES-GCM", false, ["decrypt"]);
+		const body = await subtle.decrypt({ name: "AES-GCM", iv: ZERO_NONCE, additionalData: head }, key, env.raw.slice(head.length));
+		return JSON.parse(td.decode(body));
+	}
+	throw new Error("this envelope is not for you, or it expired");
+}
+
+async function rejects(p) {
+	try {
+		await p;
+	} catch {
+		return true;
+	}
+	return false;
+}
+
+// Known answers from RFC 9180 A.1.4, plus envelope round trips. Runs in
+// the browser on the check page and under node in the Go tests.
+async function selfTest() {
+	const v = {
+		ikmE: "4303619085a20ebcf18edd22782952b8a7161e1dbae6e46e143a52a96127cf84",
+		pkEm: "820818d3c23993492cc5623ab437a48a0a7ca3e9639c140fe1e33811eb844b7c",
+		ikmR: "4b16221f3b269a88e207270b5e1de28cb01f847841b344b8314d6a622fe5ee90",
+		pkRm: "1d11a3cd247ae48e901939659bd4d79b6b959e1f3e7d66663fbc9412dd4e0976",
+		ikmS: "62f77dcf5df0dd7eac54eac9f654f426d4161ec850cc65c54f8b65d2e0b4e345",
+		pkSm: "2bfb2eb18fcad1af0e4f99142a1c474ae74e21b9425fc5c589382c69b50cc57e",
+		psk: "0247fd33b913760fa1fa51e1892d9f307fbe65eb171e8132c2af18555a738b82",
+		pskID: "456e6e796e20447572696e206172616e204d6f726961",
+		info: "4f6465206f6e2061204772656369616e2055726e",
+		pt: "4265617574792069732074727574682c20747275746820626561757479",
+		aad: "436f756e742d30",
+		ct: "a84c64df1e11d8fd11450039d4fe64ff0c8a99fca0bd72c2d4c3e0400bc14a40f27e45e141a24001697737533e",
+	};
+	const out = [];
+	const check = (name, ok) => out.push({ name, ok });
+	const e = await deriveKeyPair(hex(v.ikmE));
+	const r = await deriveKeyPair(hex(v.ikmR));
+	const s = await deriveKeyPair(hex(v.ikmS));
+	check("RFC 9180 DeriveKeyPair", equal(e.pk, hex(v.pkEm)) && equal(r.pk, hex(v.pkRm)) && equal(s.pk, hex(v.pkSm)));
+	const sealed = await hpkeSeal(r.pk, s, hex(v.psk), hex(v.pskID), hex(v.info), hex(v.aad), hex(v.pt), e);
+	check("RFC 9180 AuthPSK seal", equal(sealed, concat(hex(v.pkEm), hex(v.ct))));
+	const pt = await hpkeOpen(sealed.slice(0, 32), r, s.pk, hex(v.psk), hex(v.pskID), hex(v.info), hex(v.aad), sealed.slice(32));
+	check("RFC 9180 AuthPSK open", equal(pt, hex(v.pt)));
+
+	const dayKey = random(32);
+	const msg = { s: "hunter2 ✓", m: "note" };
+	const text = await seal(msg, s, [e.pk, r.pk], 20423, dayKey);
+	const env = parse(text);
+	const got = await open(env, r, dayKey);
+	check("envelope round trip", got.s === msg.s && got.m === msg.m && env.day === 20423 && equal(env.sender, s.pk));
+	check("envelope wrong day key", await rejects(open(env, r, random(32))));
+	check("envelope not a recipient", await rejects(open(env, s, dayKey)));
+	const bent = env.raw.slice();
+	bent[1] ^= 1;
+	check("envelope tampered header", await rejects(open({ ...env, raw: bent }, r, dayKey)));
+	return out;
+}
+// crypto:end
+
+const PRF_SALT = te.encode("envelope v1 x25519");
+
+function rpID() {
+	const m = document.querySelector("meta[name=rpid]").content;
+	return m && !m.startsWith("{{") ? m : location.hostname;
+}
+
+async function createPasskey(name) {
+	const cred = await navigator.credentials.create({
+		publicKey: {
+			rp: { id: rpID(), name: "Envelope" },
+			user: { id: random(16), name, displayName: name },
+			challenge: random(32),
+			pubKeyCredParams: [-7, -8, -257].map((alg) => ({ type: "public-key", alg })),
+			authenticatorSelection: { residentKey: "required", requireResidentKey: true, userVerification: "required" },
+			extensions: { prf: { eval: { first: PRF_SALT } } },
+		},
+	});
+	return cred.getClientExtensionResults().prf || {};
+}
+
+async function unlock() {
+	const cred = await navigator.credentials.get({
+		publicKey: {
+			rpId: rpID(),
+			challenge: random(32),
+			userVerification: "required",
+			extensions: { prf: { eval: { first: PRF_SALT } } },
+		},
+	});
+	const first = cred.getClientExtensionResults().prf?.results?.first;
+	if (!first) {
+		throw new Error("this browser or device does not support passkey PRF");
+	}
+	return deriveKeyPair(new Uint8Array(first));
+}
+
+function fingerprint(pk) {
+	return b64u(pk).slice(0, 8);
+}
+
+function checkPage() {
+	const log = (line) => {
+		document.getElementById("log").textContent += line + "\n";
+	};
+	const run = (id, fn) => document.getElementById(id).addEventListener("click", () => fn().catch((e) => log("✗ " + e.name + ": " + e.message)));
+	let me = null;
+
+	log("agent: " + navigator.userAgent);
+	log("origin: " + location.origin + "  rpId: " + rpID());
+	log((window.isSecureContext ? "✓" : "✗") + " secure context");
+	log((navigator.credentials ? "✓" : "✗") + " WebAuthn API");
+	log((navigator.share ? "✓" : "·") + " share sheet");
+	log((window.ClipboardItem ? "✓" : "·") + " ClipboardItem");
+	PublicKeyCredential.getClientCapabilities?.().then((c) => log("· capabilities prf: " + c["extension:prf"]));
+	selfTest().then((rs) => rs.forEach((r) => log((r.ok ? "✓ " : "✗ ") + r.name))).catch((e) => log("✗ X25519/HPKE: " + e.message));
+
+	run("b-create", async () => {
+		const prf = await createPasskey("envelope");
+		log((prf.enabled ? "✓" : "✗") + " create: prf.enabled=" + prf.enabled + " results=" + Boolean(prf.results?.first));
+	});
+	run("b-unlock", async () => {
+		me = await unlock();
+		log("✓ unlock: public key " + fingerprint(me.pk) + " (same on every unlock and every synced device)");
+	});
+	run("b-seal", async () => {
+		if (!me) {
+			me = await unlock();
+		}
+		const dayKey = random(32);
+		const text = await seal({ s: "correct horse battery staple" }, me, [me.pk], 20423, dayKey);
+		const got = await open(parse(text), me, dayKey);
+		log("✓ sealed and opened (" + (location.origin.length + 4 + text.length) + " chars as a link): " + got.s);
+	});
+	run("b-copy", async () => {
+		// Safari drops the user gesture across the passkey prompt, so the
+		// clipboard write starts in the click and waits on a promise.
+		const text = unlock().then((kp) => new Blob([location.origin + "/#to=" + b64u(kp.pk)], { type: "text/plain" }));
+		await navigator.clipboard.write([new ClipboardItem({ "text/plain": text })]);
+		log("✓ copied to clipboard after the passkey prompt; paste it somewhere to see");
+	});
+}
+
+function route() {
+	const check = location.hash === "#check";
+	document.getElementById("check").hidden = !check;
+	document.getElementById("soon").hidden = check;
+	if (check && !document.getElementById("log").textContent) {
+		checkPage();
+	}
+}
+addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>
