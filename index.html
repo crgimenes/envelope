@@ -798,7 +798,8 @@ function applyLang() {
 		el.placeholder = t(el.dataset.ph);
 	}
 	const b = $("lang");
-	b.querySelector("span").textContent = lang.toUpperCase();
+	// The button names the language it switches to, like its title.
+	b.querySelector("span").textContent = lang === "pt" ? "EN" : "PT";
 	b.title = t("langTitle");
 	b.setAttribute("aria-label", t("langTitle"));
 }

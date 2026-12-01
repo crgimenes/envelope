@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3cwtHyg1AnKb1tTw1sv2QiT14CbTWt580j8hZXXfPpI='; style-src 'sha256-a8yILEZRDG893Y/KVbKOhvwL5RY/qEcAoWkgHiYQNa8='; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-F9OmrfsVqsl5MVJ7+IME0YjDB6eRSr8+QEEdK2Jqd9Q='; style-src 'sha256-a8yILEZRDG893Y/KVbKOhvwL5RY/qEcAoWkgHiYQNa8='; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
 <meta name="rpid" content="">
 <meta name="referrer" content="no-referrer">
 <title>Envelope</title>
@@ -835,7 +835,8 @@ function applyLang() {
 		el.placeholder = t(el.dataset.ph);
 	}
 	const b = $("lang");
-	b.querySelector("span").textContent = lang.toUpperCase();
+	// The button names the language it switches to, like its title.
+	b.querySelector("span").textContent = lang === "pt" ? "EN" : "PT";
 	b.title = t("langTitle");
 	b.setAttribute("aria-label", t("langTitle"));
 }
