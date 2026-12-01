@@ -42,6 +42,25 @@ header as additional data. Each slot seals that key to one recipient key
 body as additional data, so no recipient can swap the body for another.
 Secrets are limited to 2500 bytes so the link fits in one chat message.
 
+## Standalone demo
+
+`docs/index.html` is a copy that needs no server, published with GitHub
+Pages to try the idea: <https://crgimenes.github.io/envelope/>. Same cryptography (a test keeps the two in step),
+different trust:
+
+- your name, your public key and your contacts live in this browser;
+  a contact is whoever's link you opened, identified by a short code
+  you should compare with them by another channel;
+- there is no day key: the PSK is a public constant and expiry is only
+  the page refusing old envelopes;
+- the CSP is a meta tag (Pages sets no headers), kept in step with the
+  page by a test.
+
+It is safe enough to experiment with. It shares its origin with the
+other project pages under crgimenes.github.io, which could read its
+contacts and ask for its passkey. For real use, run the server inside a
+VPN.
+
 ## Running
 
     go build && ./envelope -rpid example.ts.net

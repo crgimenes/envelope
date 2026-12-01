@@ -204,9 +204,35 @@ func TestCryptoSelfTest(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, node, "crypto_test.mjs").CombinedOutput()
+	for _, page := range []string{"index.html", "docs/index.html"} {
+		out, err := exec.CommandContext(ctx, node, "crypto_test.mjs", page).CombinedOutput()
+		if err != nil {
+			t.Fatalf("%s: %v\n%s", page, err, out)
+		}
+	}
+}
+
+// The standalone page on GitHub Pages is a separate copy: its crypto must
+// not drift from the main page, and its CSP lives in a meta tag that has
+// to follow every edit of its script or style.
+func TestStandalonePage(t *testing.T) {
+	b, err := os.ReadFile("docs/index.html")
 	if err != nil {
-		t.Fatalf("%v\n%s", err, out)
+		t.Fatal(err)
+	}
+	page := string(b)
+	block := func(s string) string {
+		return strings.SplitN(strings.SplitN(s, "// crypto:begin", 2)[1], "// crypto:end", 2)[0]
+	}
+	if block(page) != block(indexHTML) {
+		t.Error("docs/index.html crypto block differs from index.html; copy it over")
+	}
+	want := `<meta http-equiv="Content-Security-Policy" content="` + inlineCSP(page) + "; connect-src 'none'" + `">`
+	if !strings.Contains(page, want) {
+		t.Errorf("docs/index.html CSP is stale; put this line in its head:\n%s", want)
+	}
+	if strings.Contains(page, "/api/") {
+		t.Error("docs/index.html must not call the server")
 	}
 }
 

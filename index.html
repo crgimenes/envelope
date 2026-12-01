@@ -459,7 +459,7 @@ async function openEnvelope(env, me, dayKey) {
 	throw new Error("this envelope is not for you, or it expired");
 }
 
-// Request and contact links: version(1) time(4) JSON(t, m, k) crc32(4),
+// Request and contact links: version(1) time(4) JSON(t, m, k, a) crc32(4),
 // base64url. It keeps login and note out of plain-text search and catches
 // a link cut short in a chat; it is not encryption.
 function crc32(bytes) {
@@ -492,7 +492,7 @@ function decodeRequest(text) {
 	}
 	const req = JSON.parse(td.decode(raw.slice(5, -4)));
 	const ts = ((raw[1] << 24) >>> 0) + (raw[2] << 16) + (raw[3] << 8) + raw[4];
-	return { t: String(req.t || ""), m: String(req.m || ""), k: String(req.k || ""), ts };
+	return { t: String(req.t || ""), m: String(req.m || ""), k: String(req.k || ""), a: req.a === 1, ts };
 }
 
 async function rejects(p) {

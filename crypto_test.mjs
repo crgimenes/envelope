@@ -1,7 +1,8 @@
-// Runs the crypto block of index.html under node; called by crypto_test.go.
+// Runs the crypto block of a page (index.html by default) under node;
+// called by main_test.go for both pages.
 import { readFileSync } from "node:fs";
 
-const html = readFileSync(new URL("index.html", import.meta.url), "utf8");
+const html = readFileSync(new URL(process.argv[2] || "index.html", import.meta.url), "utf8");
 const block = html.split("// crypto:begin")[1]?.split("// crypto:end")[0];
 if (!block) {
 	console.error("crypto block markers not found in index.html");

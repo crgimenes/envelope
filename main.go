@@ -232,15 +232,21 @@ var inlineRe = regexp.MustCompile(`(?s)<(script|style)>(.*?)</(?:script|style)>`
 // inline script and style of the page, nothing loaded from elsewhere.
 func buildPage(rpid string) ([]byte, string) {
 	page := strings.Replace(indexHTML, "{{RPID}}", html.EscapeString(rpid), 1)
+	return []byte(page), inlineCSP(page) + "; connect-src 'self'; frame-ancestors 'none'"
+}
+
+// inlineCSP allows the inline scripts and styles of page by hash and
+// nothing else. docs/index.html carries the same policy in a meta tag,
+// since GitHub Pages sets no headers.
+func inlineCSP(page string) string {
 	src := map[string][]string{}
 	for _, m := range inlineRe.FindAllStringSubmatch(page, -1) {
 		sum := sha256.Sum256([]byte(m[2]))
 		src[m[1]] = append(src[m[1]], "'sha256-"+base64.StdEncoding.EncodeToString(sum[:])+"'")
 	}
-	csp := "default-src 'none'; script-src " + strings.Join(src["script"], " ") +
+	return "default-src 'none'; script-src " + strings.Join(src["script"], " ") +
 		"; style-src " + strings.Join(src["style"], " ") +
-		"; img-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
-	return []byte(page), csp
+		"; img-src data:; base-uri 'none'; form-action 'none'"
 }
 
 func (s *server) routes() http.Handler {
