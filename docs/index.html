@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-F9OmrfsVqsl5MVJ7+IME0YjDB6eRSr8+QEEdK2Jqd9Q='; style-src 'sha256-a8yILEZRDG893Y/KVbKOhvwL5RY/qEcAoWkgHiYQNa8='; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-YsSx5O6a0ouokwWIx1iV8c1nzyao3HpvlN93tqOAar8='; style-src 'sha256-GBUcRSI/fTC66/c14X4DJ2oK8kp54Xc9xNzzL5Hty6k='; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'">
 <meta name="rpid" content="">
 <meta name="referrer" content="no-referrer">
 <title>Envelope</title>
@@ -128,7 +128,6 @@ svg.icon { width: 1em; height: 1em; flex-shrink: 0; }
 .status.wait { border-color: var(--accent); }
 .status.ok { border-color: var(--ok); }
 #asked { white-space: pre-line; }
-#demo { margin-top: 0.5rem; }
 #name-box { margin-bottom: 1.25rem; }
 .status button { margin-top: 0.6rem; }
 footer { margin-top: 2.5rem; font-size: 0.85rem; color: var(--muted); display: flex; gap: 1.25rem; }
@@ -242,7 +241,6 @@ footer a { color: inherit; }
 
 <div id="status" role="status" aria-live="polite"></div>
 <footer><a id="keys-link" href="#keys" data-t="contactsTitle"></a><a href="#check" data-t="check"></a><a href="https://github.com/crgimenes/envelope">GitHub</a></footer>
-<p id="demo" class="hint" data-t="demoNote"></p>
 </main>
 <script>
 "use strict";
@@ -680,7 +678,6 @@ const STRINGS = {
 		nameClash: "Careful: you have {0} saved with another key. This may not be the same person.",
 		contactSaved: "{0} saved to your contacts (code {1}).",
 		code: "code {0}",
-		demoNote: "Demo without a server: contacts live in this browser and expiry is enforced only by this page. For real use, run Envelope with its server inside a VPN.",
 		keysTitle: "Your keys",
 		keysHint: "One key per passkey you have used here. Remove the ones you no longer use to keep the directory clean; a key still in use comes back the next time its passkey is used.",
 		noKeys: "No keys yet. Your first request or envelope creates one.",
@@ -769,7 +766,6 @@ const STRINGS = {
 		nameClash: "Atenção: você tem {0} salvo com outra chave. Pode não ser a mesma pessoa.",
 		contactSaved: "{0} salvo nos seus contatos (código {1}).",
 		code: "código {0}",
-		demoNote: "Demonstração sem servidor: os contatos ficam neste navegador e a expiração só é garantida por esta página. Para uso real, rode o Envelope com o servidor dentro de uma VPN.",
 		keysTitle: "Suas chaves",
 		keysHint: "Uma chave para cada passkey que você já usou aqui. Remova as que não usa mais para manter o diretório limpo; uma chave em uso volta sozinha na próxima vez que a passkey for usada.",
 		noKeys: "Nenhuma chave ainda. O primeiro pedido ou envelope cria uma.",
@@ -856,7 +852,8 @@ function applyTheme() {
 	}
 	const dark = (chosen || systemTheme()) === "dark";
 	const b = $("theme");
-	setIcon(b.querySelector("svg"), dark ? "moon" : "sun");
+	// Like the language button, it shows where a click takes you.
+	setIcon(b.querySelector("svg"), dark ? "sun" : "moon");
 	b.title = t(dark ? "themeToLight" : "themeToDark");
 	b.setAttribute("aria-label", b.title);
 }

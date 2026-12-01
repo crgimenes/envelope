@@ -819,7 +819,8 @@ function applyTheme() {
 	}
 	const dark = (chosen || systemTheme()) === "dark";
 	const b = $("theme");
-	setIcon(b.querySelector("svg"), dark ? "moon" : "sun");
+	// Like the language button, it shows where a click takes you.
+	setIcon(b.querySelector("svg"), dark ? "sun" : "moon");
 	b.title = t(dark ? "themeToLight" : "themeToDark");
 	b.setAttribute("aria-label", b.title);
 }

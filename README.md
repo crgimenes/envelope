@@ -42,24 +42,28 @@ header as additional data. Each slot seals that key to one recipient key
 body as additional data, so no recipient can swap the body for another.
 Secrets are limited to 2500 bytes so the link fits in one chat message.
 
-## Standalone demo
+## Without a server
 
-`docs/index.html` is a copy that needs no server, published with GitHub
-Pages to try the idea: <https://crgimenes.github.io/envelope/>. Same cryptography (a test keeps the two in step),
-different trust:
+<https://crgimenes.github.io/envelope/> is Envelope with no server at
+all, ready to use: `docs/index.html`, published with GitHub Pages. The
+cryptography is the same as the server version (a test keeps the two in
+step); what lives in the browser instead:
 
-- your name, your public key and your contacts live in this browser;
-  a contact is whoever's link you opened, identified by a short code
-  you should compare with them by another channel;
-- there is no day key: the PSK is a public constant and expiry is only
-  the page refusing old envelopes;
-- the CSP is a meta tag (Pages sets no headers), kept in step with the
+- your name, your public key and your contacts stay in this browser; a
+  contact is whoever's link you opened, shown with a short code to
+  compare with them by another channel;
+- expiry is the page refusing envelopes older than three days, since
+  there is no server to forget a day key;
+- the CSP is a meta tag (Pages sends no headers), kept in step with the
   page by a test.
 
-It is safe enough to experiment with. It shares its origin with the
-other project pages under crgimenes.github.io, which could read its
-contacts and ask for its passkey. For real use, run the server inside a
-VPN.
+The page shares its origin with the other project pages under
+crgimenes.github.io.
+
+The server version is an extra for teams: names checked against the
+company login instead of codes compared by hand, expiry that holds even
+against someone who keeps a link and later gets the passkey, and access
+only from inside the VPN.
 
 ## Running
 
